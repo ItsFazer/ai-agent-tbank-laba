@@ -1,0 +1,51 @@
+name: agent-sandbox
+
+services:
+  sandbox:
+    image: mcr.microsoft.com/dotnet/sdk:10.0-noble
+    container_name: ${SANDBOX_CONTAINER_NAME:-agent-sandbox}
+    user: '10001:10001'
+    working_dir: /workspace
+    stdin_open: true
+    network_mode: none
+    read_only: true
+    cpus: 1.0
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    logging:
+      driver: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /workspace:rw,nosuid,nodev,uid=10001,gid=10001,mode=0700,size=64m
+      - /tmp:rw,nosuid,nodev,uid=10001,gid=10001,mode=0700,size=64m
+    entrypoint:
+      - /usr/bin/env
+      - -i
+      - PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      - HOME=/tmp
+      - LANG=C.UTF-8
+      - TERM=dumb
+      - POWERSHELL_TELEMETRY_OPTOUT=1
+      - DOTNET_CLI_TELEMETRY_OPTOUT=1
+    command:
+      - /bin/sh
+      - -c
+      - |
+        IFS= read -r shell || exit 125
+        IFS= read -r bytes || exit 125
+        case "$$shell" in
+          sh)
+            script=/tmp/agent-command.sh
+            set -- /bin/sh
+            ;;
+          pwsh)
+            script=/tmp/agent-command.ps1
+            set -- pwsh -NoLogo -NoProfile -NonInteractive -File
+            ;;
+          *) exit 125 ;;
+        esac
+        head -c "$$bytes" > "$$script" || exit 125
+        [ "$$(wc -c < "$$script")" -eq "$$bytes" ] || exit 125
+        exec "$$@" "$$script" < /dev/null

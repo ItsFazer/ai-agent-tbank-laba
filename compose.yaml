@@ -1,0 +1,75 @@
+x-app: &app
+  image: ai-agent-tbank-laba:local
+  build:
+    context: .
+  init: true
+
+x-database-env: &database-env
+  POSTGRES_DB: ${POSTGRES_DB:-agent}
+  POSTGRES_USER: ${POSTGRES_USER:-agent}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agent}
+      POSTGRES_USER: ${POSTGRES_USER:-agent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  migrate:
+    <<: *app
+    command: ["node", "src/migrate.js"]
+    environment: *database-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["node", "src/worker.js"]
+    environment: *database-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  telegram:
+    <<: *app
+    command: ["node", "--use-env-proxy", "src/telegram.js"]
+    environment:
+      <<: *database-env
+      TASK_OWNER_ID: ${TASK_OWNER_ID:-}
+      TASK_CONVERSATION_ID: ${TASK_CONVERSATION_ID:-default}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_OWNER_USER_ID: ${TELEGRAM_OWNER_USER_ID:-}
+      GOOGLE_CALENDAR_CLIENT_ID: ${GOOGLE_CALENDAR_CLIENT_ID:-}
+      GOOGLE_CALENDAR_CLIENT_SECRET: ${GOOGLE_CALENDAR_CLIENT_SECRET:-}
+      GOOGLE_CALENDAR_REFRESH_TOKEN: ${GOOGLE_CALENDAR_REFRESH_TOKEN:-}
+      HTTPS_PROXY: ${TELEGRAM_HTTPS_PROXY:-${HTTPS_PROXY:-}}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 20s
+
+  sandbox:
+    extends:
+      file: compose.sandbox.yaml
+      service: sandbox
+    container_name: !reset null
+    command: ["/bin/sleep", "infinity"]
+    stdin_open: false
+
+volumes:
+  postgres_data:

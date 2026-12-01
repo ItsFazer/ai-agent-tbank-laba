@@ -1,0 +1,23 @@
+{
+  "name": "ai-agent-tbank-laba",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.21.0 || >=24.5.0"
+  },
+  "scripts": {
+    "migrate": "node --env-file-if-exists=.env src/migrate.js",
+    "cli": "node --env-file-if-exists=.env src/cli.js",
+    "telegram": "node --use-env-proxy --env-file-if-exists=.env src/telegram.js",
+    "worker": "node --env-file-if-exists=.env src/worker.js",
+    "sandbox": "node src/sandbox.js",
+    "test:sandbox": "node --test test/sandbox.test.js",
+    "test:interfaces": "node --env-file-if-exists=.env --test test/interfaces.test.js",
+    "test:reminders": "node --env-file-if-exists=.env --test test/reminders.test.js",
+    "test:calendar": "node --test test/calendar.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

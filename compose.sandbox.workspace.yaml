@@ -1,0 +1,15 @@
+services:
+  sandbox:
+    tmpfs: !override
+      - /tmp:rw,nosuid,nodev,uid=10001,gid=10001,mode=0700,size=64m
+    volumes:
+      - type: volume
+        source: workspace
+        target: /workspace
+        volume:
+          nocopy: true
+
+volumes:
+  workspace:
+    external: true
+    name: ${SANDBOX_WORKSPACE_VOLUME:?Set SANDBOX_WORKSPACE_VOLUME}
