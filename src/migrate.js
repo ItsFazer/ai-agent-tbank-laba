@@ -26,6 +26,12 @@ const schemaObjects = new Map([
     'reminders-column:delivery_started_at', 'reminders-column:sent_at', 'reminders-column:failed_at',
     'constraint:reminders_pkey', 'constraint:reminders_request_key', 'index:reminders_due_idx',
   ]],
+  [8, [
+    'table:agent_history', 'table:agent_conversation_state',
+    'table:agent_memories', 'table:agent_model_calls',
+    'index:agent_history_conversation_idx', 'index:agent_memories_owner_model_idx',
+    'index:agent_model_calls_task_idx',
+  ]],
 ]);
 
 async function listMigrations() {
@@ -64,6 +70,14 @@ async function inspectExistingSchema(client, migrations, baseline) {
     SELECT 'table:tasks' AS object
     UNION ALL
     SELECT 'table:reminders' FROM reminder_table WHERE oid IS NOT NULL
+    UNION ALL
+    SELECT kind || ':' || name FROM (VALUES
+      ('table', 'agent_history'), ('table', 'agent_conversation_state'),
+      ('table', 'agent_memories'), ('table', 'agent_model_calls'),
+      ('index', 'agent_history_conversation_idx'), ('index', 'agent_memories_owner_model_idx'),
+      ('index', 'agent_model_calls_task_idx')
+    ) AS storage(kind, name)
+    WHERE to_regclass(format('%I.%I', current_schema(), name)) IS NOT NULL
     UNION ALL
     SELECT 'column:' || attname FROM pg_attribute, task_table
     WHERE attrelid = task_table.oid AND attnum > 0 AND NOT attisdropped

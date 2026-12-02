@@ -15,9 +15,11 @@
     "test:sandbox": "node --test test/sandbox.test.js",
     "test:interfaces": "node --env-file-if-exists=.env --test test/interfaces.test.js",
     "test:reminders": "node --env-file-if-exists=.env --test test/reminders.test.js",
-    "test:calendar": "node --test test/calendar.test.js"
+    "test:calendar": "node --test test/calendar.test.js",
+    "test:participant2": "node --env-file-if-exists=.env --test test/participant2.test.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "pg": "^8.23.1"
   }
 }

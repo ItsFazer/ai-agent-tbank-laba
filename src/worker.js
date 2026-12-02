@@ -43,6 +43,7 @@ export async function runTask(worker, task, { runAgent, execute }) {
     const resultText = await runAgent(task, {
       signal,
       runModel: (invoke) => call('model', invoke),
+      runTool: (invoke) => call('tool', invoke),
       execute: (input) => call('tool', (context) => execute(input, context)),
     });
     outcome = { status: 'succeeded', resultText };

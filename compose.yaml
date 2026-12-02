@@ -40,7 +40,66 @@ services:
   worker:
     <<: *app
     command: ["node", "src/worker.js"]
-    environment: *database-env
+    environment:
+      <<: *database-env
+      TASK_OWNER_ID: ${TASK_OWNER_ID:-}
+      TASK_CONVERSATION_ID: ${TASK_CONVERSATION_ID:-default}
+      TELEGRAM_OWNER_USER_ID: ${TELEGRAM_OWNER_USER_ID:-}
+      LITELLM_BASE_URL: http://litellm:4000/v1
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_UPSTREAM_EMBEDDING_MODEL: ${LITELLM_UPSTREAM_EMBEDDING_MODEL:-openai/text-embedding-3-small}
+      LITELLM_EMBEDDING_VERSION: ${LITELLM_EMBEDDING_VERSION:-}
+      MCP_SERVERS_JSON: ${MCP_SERVERS_JSON:-}
+      GITHUB_MCP_TOKEN: ${GITHUB_MCP_TOKEN:-}
+      GOOGLE_CALENDAR_CLIENT_ID: ${GOOGLE_CALENDAR_CLIENT_ID:-}
+      GOOGLE_CALENDAR_CLIENT_SECRET: ${GOOGLE_CALENDAR_CLIENT_SECRET:-}
+      GOOGLE_CALENDAR_REFRESH_TOKEN: ${GOOGLE_CALENDAR_REFRESH_TOKEN:-}
+      GATEWAY_COSTS_URL: ${GATEWAY_COSTS_DOCKER_URL:-}
+      GATEWAY_COSTS_TOKEN: ${GATEWAY_COSTS_TOKEN:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  litellm:
+    image: ghcr.io/berriai/litellm-database:v1.108.18
+    profiles: [gateway]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ -z "$$LITELLM_MASTER_KEY" ] || [ -z "$$LITELLM_UPSTREAM_API_KEY" ]; then
+          echo "Configure LITELLM_MASTER_KEY and LITELLM_UPSTREAM_API_KEY in .env" >&2
+          exit 64
+        fi
+        exec docker/prod_entrypoint.sh "$$@"
+      - litellm
+    command: ["--config", "/app/litellm.yaml", "--port", "4000"]
+    environment:
+      DATABASE_URL: ${LITELLM_DATABASE_URL:-postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-agent}?schema=litellm}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+      LITELLM_UPSTREAM_API_BASE: ${LITELLM_UPSTREAM_API_BASE:-https://api.openai.com/v1}
+      LITELLM_UPSTREAM_API_KEY: ${LITELLM_UPSTREAM_API_KEY:-}
+      LITELLM_UPSTREAM_CHAT_MODEL: ${LITELLM_UPSTREAM_CHAT_MODEL:-openai/gpt-4o-mini}
+      LITELLM_UPSTREAM_EMBEDDING_MODEL: ${LITELLM_UPSTREAM_EMBEDDING_MODEL:-openai/text-embedding-3-small}
+    ports:
+      - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
+    volumes:
+      - ./litellm.yaml:/app/litellm.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  task-costs:
+    <<: *app
+    profiles: [gateway]
+    command: ["node", "src/task-costs-server.js"]
+    environment:
+      <<: *database-env
+      GATEWAY_COSTS_BIND: "0.0.0.0"
+      GATEWAY_COSTS_PORT: "4001"
+      GATEWAY_COSTS_TOKEN: ${GATEWAY_COSTS_TOKEN:-}
+    ports:
+      - "127.0.0.1:${GATEWAY_COSTS_PORT:-4001}:4001"
     depends_on:
       migrate:
         condition: service_completed_successfully

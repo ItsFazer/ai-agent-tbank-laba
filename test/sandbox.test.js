@@ -189,6 +189,11 @@ test('shares workspace files in both directions across separate shell calls', as
     const text = '\uFEFFИз файлового инструмента\r\nВторая строка\n';
     await files.writeText("docs/agent's file.txt", text);
     assert.equal(await files.readText("docs/agent's file.txt"), text);
+    assert.deepEqual(await files.list(), [{ path: 'docs', type: 'directory' }]);
+    assert.deepEqual((await files.list('docs')).map(({ path }) => path).sort(),
+      ["agent's file.txt", 'from shell.txt']);
+    assert.deepEqual((await files.tree('.', 2)).map(({ path }) => path).sort(),
+      ['docs', "docs/agent's file.txt", 'docs/from shell.txt']);
     const read = await execute({
       shell: 'pwsh',
       command: '[Console]::Write([System.IO.File]::ReadAllText("/workspace/docs/agent\'s file.txt"))',
@@ -208,6 +213,8 @@ test('isolates workspaces and rejects path traversal, links and special files', 
     const setup = await execute({ command: 'ln -s /etc outside; ln -s private.txt link; mkfifo pipe' });
     assert.equal(setup.exitCode, 0, setup.error ?? setup.stderr);
     await assert.rejects(files.readText('outside/passwd'), /символических ссылок/);
+    await assert.rejects(files.list('outside'), /символических ссылок/);
+    await assert.rejects(files.tree('..'), /относительный путь/);
     await assert.rejects(files.writeText('link', 'local'), /символических ссылок/);
     await assert.rejects(files.readText('pipe'), /обычный файл/);
     await withSandboxWorkspace(async ({ execute: isolate }) => {

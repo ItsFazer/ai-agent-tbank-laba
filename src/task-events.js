@@ -34,6 +34,7 @@ export async function traceCall(task, stage, signal, invoke) {
     const value = await invoke({ signal, callId });
     result = 'succeeded';
     if (stage === 'tool') {
+      if (value?.ok === false) result = 'failed';
       switch (value?.status) {
         case 'exited':
           exitCode = value.exitCode;
